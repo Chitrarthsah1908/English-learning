@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html{color-scheme:light dark}body{margin:0}</style>
+<meta name="theme-color" content="#E8F4EC">
+<title>Word Garden</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A reading app for a 7-year-old. Tap letters to hear their sounds, build words from letter tiles, practise sight words and read short stories aloud with tappable words. Every right answer earns a star, and stars grow a flower garden. Like a phonics game or an early reader.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600;700&display=swap">
+<style>
+/* Layout: one narrow column. Home shows the garden, then four big activity tiles. Each activity fills the same column with large tap targets. */
+:root{
+  --bg:#E8F4EC; --surface:#FFFFFF; --ink:#16322A; --muted:#4A675C; --line:#C9E0D2;
+  --blue:#2D6BFF; --blue-ink:#FFFFFF; --sun:#FFC52E; --star-line:#C98F00;
+  --good:#1B8F4E; --good-bg:#D4F2DF; --bad:#CC3F33; --bad-bg:#FFDAD6;
+  --t1:#FFE3A3; --t2:#CFE0FF; --t3:#FFD3CF; --t4:#CDEBD6;
+  --p1:#E85D9A; --p2:#FF8A3D; --p3:#4D9BFF; --p4:#9B6BFF; --stem:#2FA35C; --soil:#C9A27E;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Andika","Comic Sans MS","Trebuchet MS",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F2420; --surface:#17352E; --ink:#EAF6F0; --muted:#9CBBB0; --line:#2B4D43;
+  --blue:#6C9BFF; --blue-ink:#0B1B3F; --sun:#FFD257; --star-line:#FFE9A3;
+  --good:#4CD08A; --good-bg:#17482F; --bad:#FF8479; --bad-bg:#4F2723;
+  --t1:#4A3B12; --t2:#1E3366; --t3:#4A2220; --t4:#1B4A33;
+  --p1:#FF7FB2; --p2:#FFA564; --p3:#74B1FF; --p4:#B596FF; --stem:#4CD08A; --soil:#5A4636; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F2420; --surface:#17352E; --ink:#EAF6F0; --muted:#9CBBB0; --line:#2B4D43;
+  --blue:#6C9BFF; --blue-ink:#0B1B3F; --sun:#FFD257; --star-line:#FFE9A3;
+  --good:#4CD08A; --good-bg:#17482F; --bad:#FF8479; --bad-bg:#4F2723;
+  --t1:#4A3B12; --t2:#1E3366; --t3:#4A2220; --t4:#1B4A33;
+  --p1:#FF7FB2; --p2:#FFA564; --p3:#74B1FF; --p4:#B596FF; --stem:#4CD08A; --soil:#5A4636; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.45;
+  padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:28px;line-height:1.15}
+p{margin:0}
+.muted{color:var(--muted);font-size:16px}
+.top{display:flex;align-items:center;gap:12px}
+.top h1{flex:1;min-width:0}
+.starpill{display:flex;align-items:center;gap:6px;background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-family:var(--display);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
+.starpill.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.25)}}
+
+.btn{font:inherit;font-weight:700;min-height:52px;padding:10px 20px;border-radius:16px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.tile:focus-visible,.lt:focus-visible,.choice:focus-visible,.tilebtn:focus-visible,.slot:focus-visible,.w:focus-visible,.seg button:focus-visible,.sbook:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
+.ic{flex:none}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.card{background:var(--surface);border-radius:24px;padding:20px}
+.center{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+
+.seg{display:inline-flex;align-self:flex-start;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;min-height:44px;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--blue);color:var(--blue-ink)}
+
+.hello{font-size:20px}
+.garden svg{display:block;width:100%;height:auto}
+.garden .muted{margin-top:6px;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;border:0;border-radius:24px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:150px}
+.tile .big{font-family:var(--display);font-size:46px;line-height:1.05;font-weight:600}
+.tile strong{font-family:var(--display);font-size:22px;margin-top:auto}
+.tile .sub{font-size:15px;opacity:.85}
+.settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.notice{background:var(--bad-bg);border-radius:16px;padding:12px 16px;font-size:16px}
+.foot{font-size:14px;color:var(--muted);text-align:center}
+
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px}
+.lt{min-height:54px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-family:var(--display);font-size:24px;font-weight:600;cursor:pointer}
+.lt[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--blue-ink)}
+.biglet{font-family:var(--display);font-size:84px;line-height:1;font-weight:600}
+.emo{font-size:72px;line-height:1.1}
+.word{font-family:var(--display);font-size:32px}
+.prompt{font-size:22px;text-align:center}
+
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.choice{min-height:76px;border-radius:18px;border:3px solid var(--line);background:var(--surface);color:var(--ink);font-family:var(--display);font-size:32px;font-weight:600;cursor:pointer;padding:8px}
+.choice.text{font-family:var(--body);font-size:20px;font-weight:700}
+.choice.good{border-color:var(--good);background:var(--good-bg)}
+.choice.bad{border-color:var(--bad);background:var(--bad-bg)}
+.choice:disabled{cursor:default}
+
+.slots,.pool{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.slot,.tilebtn{width:66px;height:76px;border-radius:16px;font-family:var(--display);font-size:42px;font-weight:600;cursor:pointer}
+.slot{border:3px dashed var(--line);background:transparent;color:var(--ink)}
+.slot.filled{border-style:solid;border-color:var(--blue);background:var(--surface)}
+.slot.good{border-color:var(--good);background:var(--good-bg)}
+.tilebtn{border:0;background:var(--sun);color:#2B2100}
+.tilebtn:disabled{opacity:.2;cursor:default}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+.flash{width:100%;min-height:200px;border:0;border-radius:24px;background:var(--t2);color:var(--ink);font-family:var(--display);font-size:68px;font-weight:600;cursor:pointer;padding:16px;overflow-wrap:anywhere}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--blue)}
+
+.sbook{display:flex;align-items:center;gap:16px;width:100%;border:0;border-radius:22px;padding:16px 18px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.sbook .e{font-size:44px;line-height:1}
+.sbook strong{font-family:var(--display);font-size:22px;display:block}
+.sbook small{font-size:15px;opacity:.85}
+.scene{font-size:96px;line-height:1.1}
+.sentence{font-size:30px;line-height:1.8;text-align:center}
+.w{font:inherit;border:0;background:transparent;color:inherit;padding:2px 6px;border-radius:10px;cursor:pointer}
+.w.on{background:var(--sun);color:#2B2100}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);font-family:var(--display);font-size:22px;font-weight:600;padding:12px 24px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:420px){.flash{font-size:56px}.slot,.tilebtn{width:58px;height:68px;font-size:36px}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <button id="back" class="btn" data-a="back" hidden aria-label="Back"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1 id="title">Word Garden</h1>
+    <div id="starpill" class="starpill" aria-label="Stars collected"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="var(--sun)" stroke="var(--star-line)" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="stars">0</span></div>
+  </header>
+
+  <main>
+    <section id="v-home" class="wrap">
+      <p class="hello">Hi there! Pick a game and collect stars to grow your garden.</p>
+      <div class="card garden"><div id="garden"></div><p id="garden-note" class="muted"></p></div>
+      <div class="tiles">
+        <button class="tile" style="background:var(--t1)" data-a="go" data-v="letters"><span class="big">Aa</span><strong>Letter sounds</strong><span class="sub">Tap a letter to hear it</span></button>
+        <button class="tile" style="background:var(--t2)" data-a="go" data-v="builder"><span class="big">c·a·t</span><strong>Build a word</strong><span class="sub">Put the letters in order</span></button>
+        <button class="tile" style="background:var(--t3)" data-a="go" data-v="sight"><span class="big">the</span><strong>Sight words</strong><span class="sub">Words you see a lot</span></button>
+        <button class="tile" style="background:var(--t4)" data-a="go" data-v="stories"><span class="big">Once</span><strong>Stories</strong><span class="sub">Read along with me</span></button>
+      </div>
+      <div class="settings"><span>Voice speed</span>
+        <div class="seg" id="speed"><button data-a="speed" data-v="0" aria-pressed="true">Normal</button><button data-a="speed" data-v="1" aria-pressed="false">Slow</button></div>
+      </div>
+      <p id="nospeech" class="notice" hidden>This device can't read words out loud, so the sound buttons will stay quiet. Try another browser, or ask a grown-up to read along.</p>
+    </section>
+
+    <section id="v-letters" class="wrap" hidden>
+      <div class="seg"><button data-a="lmode" data-mode="learn" aria-pressed="true">Learn</button><button data-a="lmode" data-mode="quiz" aria-pressed="false">Quiz</button></div>
+      <div id="letters-body" class="wrap"></div>
+    </section>
+
+    <section id="v-builder" class="wrap" hidden>
+      <div class="seg"><button data-a="blevel" data-n="3" aria-pressed="true">3 letters</button><button data-a="blevel" data-n="4" aria-pressed="false">4 letters</button></div>
+      <div id="builder-body" class="card center"></div>
+    </section>
+
+    <section id="v-sight" class="wrap" hidden>
+      <div class="seg"><button data-a="smode" data-mode="learn" aria-pressed="true">Learn</button><button data-a="smode" data-mode="play" aria-pressed="false">Play</button></div>
+      <div id="sight-body" class="wrap"></div>
+    </section>
+
+    <section id="v-stories" class="wrap" hidden>
+      <p class="hello">Pick a story. Tap any word to hear it.</p>
+      <div id="stories-body" class="wrap"></div>
+    </section>
+
+    <section id="v-story" class="wrap" hidden>
+      <div id="story-body" class="card center"></div>
+    </section>
+  </main>
+
+  <p class="foot">Stars and flowers are saved on this device. Turn the volume up so the words can be read out loud.</p>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var store={get:function(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var rand=function(n){return Math.floor(Math.random()*n)};
+var shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rand(i+1);var t=a[i];a[i]=a[j];a[j]=t}return a};
+var others=function(arr,n,not){return shuffle(arr.filter(function(x){return x!==not})).slice(0,n)};
+
+var SPK='<svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+var stars=+store.get('wg_stars',0)||0;
+var slow=!!store.get('wg_slow',false);
+var done=store.get('wg_done',[]);
+if(!Array.isArray(done))done=[];
+
+/* ---------- speech ---------- */
+var canSpeak='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
+var token=0,readToken=0;
+function stopSpeech(){token++;readToken++;if(canSpeak){try{speechSynthesis.cancel()}catch(e){}}}
+function say(text){
+  if(!canSpeak)return Promise.resolve(false);
+  var my=++token;
+  try{speechSynthesis.cancel()}catch(e){}
+  return new Promise(function(res){
+    var fin=false;
+    function end(){if(!fin){fin=true;res(my===token)}}
+    try{
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang='en-US';u.rate=slow?0.6:0.85;u.pitch=1.05;
+      u.onend=end;u.onerror=end;
+      speechSynthesis.speak(u);
+      setTimeout(end,2500+text.length*220);
+    }catch(e){end()}
+  });
+}
+
+/* ---------- stars and toast ---------- */
+var CHEERS=['Great job!','You did it!','Super reading!','Awesome!','Well done!'];
+var toastT;
+function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show')},1500)}
+function renderStars(){$('#stars').textContent=stars}
+function addStar(){
+  stars++;store.set('wg_stars',stars);renderStars();
+  var p=$('#starpill');p.classList.remove('bump');void p.offsetWidth;p.classList.add('bump');
+  toast(CHEERS[rand(CHEERS.length)]+' +1 star');
+}
+
+/* ---------- navigation ---------- */
+var VIEWS=['home','letters','builder','sight','stories','story'];
+var TITLES={home:'Word Garden',letters:'Letter sounds',builder:'Build a word',sight:'Sight words',stories:'Stories',story:'Story time'};
+var current='home';
+function show(name){
+  stopSpeech();current=name;
+  VIEWS.forEach(function(v){$('#v-'+v).hidden=(v!==name)});
+  $('#back').hidden=(name==='home');
+  $('#title').textContent=TITLES[name];
+  ({home:renderHome,letters:renderLetters,builder:newBuild,sight:renderSight,stories:renderStories,story:renderStory})[name]();
+  window.scrollTo(0,0);
+}
+
+/* ---------- home and garden ---------- */
+function renderHome(){
+  var grown=Math.min(18,Math.floor(stars/3));
+  var s='<svg viewBox="0 0 360 172" role="img" aria-label="Your garden has '+grown+' flowers">';
+  for(var i=0;i<18;i++){
+    var cx=30+(i%6)*60,cy=26+Math.floor(i/6)*52;
+    if(i<grown){
+      s+='<path d="M'+cx+' '+(cy+10)+'V'+(cy+34)+'" stroke="var(--stem)" stroke-width="4" stroke-linecap="round" fill="none"/>';
+      s+='<path d="M'+cx+' '+(cy+26)+'q10 -2 12 -10q-10 0 -12 10z" style="fill:var(--stem)"/>';
+      for(var k=0;k<5;k++){var a=k*72*Math.PI/180;
+        s+='<circle cx="'+(cx+Math.sin(a)*9).toFixed(1)+'" cy="'+(cy-Math.cos(a)*9).toFixed(1)+'" r="7" style="fill:var(--p'+(i%4+1)+')"/>'}
+      s+='<circle cx="'+cx+'" cy="'+cy+'" r="5.5" style="fill:var(--sun)"/>';
+    }else{
+      s+='<ellipse cx="'+cx+'" cy="'+(cy+30)+'" rx="11" ry="4" style="fill:var(--soil)"/>';
+    }
+  }
+  s+='</svg>';
+  $('#garden').innerHTML=s;
+  var left=3-(stars%3);
+  $('#garden-note').textContent=stars+' stars, '+grown+(grown===1?' flower':' flowers')+(grown<18?'. '+left+' more '+(left===1?'star':'stars')+' to grow the next one.':'. The garden is full!');
+  $$('#speed button').forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.v==='1')===slow))});
+  $('#nospeech').hidden=canSpeak;
+}
+
+/* ---------- letters ---------- */
+var LET=[['a','ah','apple','🍎'],['b','buh','ball','⚽'],['c','kuh','cat','🐱'],['d','duh','dog','🐶'],['e','eh','egg','🥚'],['f','fff','fish','🐟'],['g','guh','goat','🐐'],['h','huh','hat','🎩'],['i','ih','insect','🐛'],['j','juh','juice','🧃'],['k','kuh','kite','🪁'],['l','lll','lion','🦁'],['m','mmm','moon','🌙'],['n','nnn','nose','👃'],['o','aw','octopus','🐙'],['p','puh','pig','🐷'],['q','kwuh','queen','👑'],['r','rrr','rain','🌧️'],['s','sss','sun','☀️'],['t','tuh','tiger','🐯'],['u','uh','umbrella','☂️'],['v','vvv','van','🚐'],['w','wuh','whale','🐳'],['x','ks','box','📦'],['y','yuh','yarn','🧶'],['z','zzz','zebra','🦓']];
+var LETQ=LET.filter(function(l){return l[0]!=='x'});
+var LM='learn',LI=0,LQ=null,lastQ='';
+function letSpeech(l){return l[0]+'. '+l[1]+'. '+l[2]}
+function renderLetters(){
+  $$('#v-letters .seg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===LM))});
+  var body=$('#letters-body');
+  if(LM==='learn'){
+    var L=LET[LI];
+    body.innerHTML='<div class="lgrid">'+LET.map(function(l,i){return '<button class="lt" data-a="lpick" data-i="'+i+'" aria-pressed="'+(i===LI)+'">'+l[0].toUpperCase()+'</button>'}).join('')+'</div>'+
+      '<div class="card center"><div class="biglet">'+L[0].toUpperCase()+L[0]+'</div><div class="emo">'+L[3]+'</div><p class="word">'+L[2]+'</p>'+
+      '<p class="muted">'+(L[0]==='x'?'x says ks, like the end of box':L[0]+' says '+L[1])+'</p>'+
+      '<button class="btn primary" data-a="lhear">'+SPK+' Hear it</button></div>';
+  }else{
+    if(!LQ)return newLQ();
+    body.innerHTML='<div class="card center"><div class="emo">'+LQ.e+'</div><p class="prompt">What letter does <strong>'+LQ.w+'</strong> start with?</p>'+
+      '<button class="btn" data-a="lqhear">'+SPK+' Hear it</button>'+
+      '<div class="choices">'+LQ.opts.map(function(o,i){return '<button class="choice" data-a="lqans" data-i="'+i+'">'+o.toUpperCase()+o+'</button>'}).join('')+'</div>'+
+      '<button id="lqnext" class="btn primary" data-a="lqnext" hidden>Next</button></div>';
+  }
+}
+function newLQ(){
+  var pool=LETQ.filter(function(l){return l[0]!==lastQ});
+  var t=pool[rand(pool.length)];lastQ=t[0];
+  var opts=shuffle([t[0]].concat(others(LETQ.map(function(l){return l[0]}),3,t[0])));
+  LQ={t:t[0],w:t[2],e:t[3],opts:opts,done:false};
+  renderLetters();say('What letter does '+t[2]+' start with?');
+}
+
+/* ---------- word builder ---------- */
+var W3=[['cat','🐱'],['dog','🐶'],['sun','☀️'],['hat','🎩'],['pig','🐷'],['bus','🚌'],['cup','🥤'],['bed','🛏️'],['fox','🦊'],['map','🗺️'],['hen','🐔'],['bug','🐛'],['van','🚐'],['web','🕸️'],['pen','🖊️']];
+var W4=[['frog','🐸'],['star','⭐'],['tree','🌳'],['fish','🐟'],['duck','🦆'],['bird','🐦'],['milk','🥛'],['cake','🍰'],['book','📖'],['boat','⛵'],['moon','🌙'],['bear','🐻']];
+var BL=3,B=null,lastB='';
+function newBuild(){
+  var list=(BL===3?W3:W4).filter(function(w){return w[0]!==lastB});
+  var w=list[rand(list.length)];lastB=w[0];
+  var tiles=w[0].split('').map(function(ch,i){return {ch:ch,id:i}});
+  var sh=shuffle(tiles),tries=0;
+  while(sh.map(function(t){return t.ch}).join('')===w[0]&&tries++<8)sh=shuffle(tiles);
+  B={word:w[0],emoji:w[1],tiles:sh,slots:w[0].split('').map(function(){return null}),done:false,busy:false};
+  $$('#v-builder .seg button').forEach(function(b){b.setAttribute('aria-pressed',String(+b.dataset.n===BL))});
+  renderBuild();
+}
+function renderBuild(){
+  var used={};B.slots.forEach(function(s){if(s!==null)used[s]=true});
+  var tileById={};B.tiles.forEach(function(t){tileById[t.id]=t});
+  $('#builder-body').innerHTML='<div class="emo">'+B.emoji+'</div>'+
+    '<p class="prompt">Tap the letters to spell the word.</p>'+
+    '<button class="btn" data-a="bhear">'+SPK+' Hear the word</button>'+
+    '<div class="slots">'+B.slots.map(function(s,i){return '<button class="slot'+(s!==null?' filled':'')+(B.done?' good':'')+'" data-a="bslot" data-i="'+i+'" aria-label="Letter '+(i+1)+'">'+(s!==null?tileById[s].ch:'')+'</button>'}).join('')+'</div>'+
+    '<div class="pool">'+B.tiles.map(function(t){return '<button class="tilebtn" data-a="btile" data-id="'+t.id+'"'+(used[t.id]?' disabled':'')+'>'+t.ch+'</button>'}).join('')+'</div>'+
+    '<button class="btn primary" data-a="bnext"'+(B.done?'':' hidden')+'>Next word</button>';
+}
+function builtWord(){var m={};B.tiles.forEach(function(t){m[t.id]=t.ch});return B.slots.map(function(s){return s===null?'':m[s]}).join('')}
+function placeTile(id){
+  if(B.done||B.busy)return;
+  var i=B.slots.indexOf(null);if(i<0)return;
+  B.slots[i]=id;renderBuild();
+  if(B.slots.indexOf(null)<0){
+    if(builtWord()===B.word){
+      B.done=true;renderBuild();
+      say(B.word).then(function(){});addStar();
+    }else{
+      B.busy=true;var el=$('#builder-body .slots');if(el)el.classList.add('shake');
+      say('Try again');
+      setTimeout(function(){if(!B)return;B.slots=B.slots.map(function(){return null});B.busy=false;renderBuild()},900);
+    }
+  }
+}
+
+/* ---------- sight words ---------- */
+var SW=['the','and','a','to','said','you','he','she','we','are','was','they','have','with','for','me','my','go','come','look','play','want','little','one','two','who','what','where','there','here','down','into','over','give','some','because','friend','again','every','were'];
+var SM='learn',SI=0,SQ=null,lastS='';
+function renderSight(){
+  $$('#v-sight .seg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.mode===SM))});
+  var body=$('#sight-body');
+  if(SM==='learn'){
+    var w=SW[SI];
+    body.innerHTML='<button class="flash" data-a="hear" data-text="'+w+'" aria-label="Hear the word '+w+'">'+w+'</button>'+
+      '<p class="muted" style="text-align:center">Tap the word to hear it. Word '+(SI+1)+' of '+SW.length+'.</p>'+
+      '<div class="row"><button class="btn" data-a="sprev">Back</button><button class="btn primary" data-a="snext">Next word</button></div>';
+  }else{
+    if(!SQ)return newSQ();
+    body.innerHTML='<div class="card center"><p class="prompt">Which word did you hear?</p>'+
+      '<button class="btn primary" data-a="hear" data-text="'+SQ.t+'">'+SPK+' Hear the word</button>'+
+      '<div class="choices" style="grid-template-columns:1fr">'+SQ.opts.map(function(o,i){return '<button class="choice" data-a="sans" data-i="'+i+'">'+o+'</button>'}).join('')+'</div>'+
+      '<button id="snext2" class="btn primary" data-a="snewq" hidden>Next</button></div>';
+  }
+}
+function newSQ(){
+  var pool=SW.filter(function(w){return w!==lastS});
+  var t=pool[rand(pool.length)];lastS=t;
+  SQ={t:t,opts:shuffle([t].concat(others(SW,2,t))),done:false};
+  renderSight();say(t);
+}
+
+/* ---------- stories ---------- */
+var STORIES=[
+ {id:'pip',title:'Pip the Pup',e:'🐶',bg:'var(--t1)',pages:[['Pip is a little pup.','🐶'],['Pip likes to run in the sun.','☀️'],['Pip sees a red ball.','🔴'],['Pip kicks the ball up, up, up!','⚽'],['The ball lands in the mud. Splat!','💦'],['Mom gives Pip a bath. Now Pip is happy.','🛁']],
+  q:'What did Pip see?',opts:['A red ball','A big cat','A blue kite'],a:0},
+ {id:'rain',title:'The Big Rain',e:'🌧️',bg:'var(--t2)',pages:[['Mia looks up at the sky. It is gray.','☁️'],['Drip, drip, drip. It is rain!','🌧️'],['Mia puts on her red boots.','🥾'],['She jumps in a big puddle. Splash!','💦'],['Now Mia is wet and happy.','😄']],
+  q:'What did Mia put on?',opts:['Red boots','A hat','Socks'],a:0},
+ {id:'bo',title:'Bo the Fish',e:'🐟',bg:'var(--t4)',pages:[['Bo is a fish. Bo lives in a pond.','🐟'],['A frog sits on a log.','🐸'],['The frog says, Hi Bo!','👋'],['They swim and hop all day.','🏊'],['Bo and Frog are best friends.','💙']],
+  q:'Where does Bo live?',opts:['In a pond','In a tree','In a box'],a:0}
+];
+var SX=0,SP=0,reading=false,SA=null;
+function renderStories(){
+  $('#stories-body').innerHTML=STORIES.map(function(s,i){
+    return '<button class="sbook" style="background:'+s.bg+'" data-a="open" data-i="'+i+'"><span class="e">'+s.e+'</span><span><strong>'+s.title+'</strong><small>'+s.pages.length+' pages'+(done.indexOf(s.id)>=0?' · finished':'')+'</small></span></button>';
+  }).join('');
+}
+function cleanWord(w){return w.replace(/[^A-Za-z']/g,'')}
+function renderStory(){
+  var s=STORIES[SX];reading=false;
+  var body=$('#story-body');
+  if(SP>=s.pages.length){
+    if(!SA)SA=shuffle(s.opts.map(function(o,i){return {o:o,ok:i===s.a}}));
+    body.innerHTML='<div class="emo">'+s.e+'</div><h2>'+s.title+'</h2><p class="prompt">'+s.q+'</p>'+
+      '<div class="choices" style="grid-template-columns:1fr">'+SA.map(function(x,i){return '<button class="choice text" data-a="qans" data-i="'+i+'">'+x.o+'</button>'}).join('')+'</div>'+
+      '<div id="qend" class="row" hidden><button class="btn" data-a="again">Read again</button><button class="btn primary" data-a="go" data-v="stories">More stories</button></div>';
+    return;
+  }
+  var pg=s.pages[SP];
+  var dots='<div class="dots">'+s.pages.map(function(_,i){return '<i class="'+(i===SP?'on':'')+'"></i>'}).join('')+'</div>';
+  var words=pg[0].split(' ').map(function(w){return '<button class="w" data-a="word" data-text="'+cleanWord(w)+'">'+w+'</button>'}).join(' ');
+  body.innerHTML=dots+'<div class="scene">'+pg[1]+'</div><p class="sentence">'+words+'</p>'+
+    '<button id="readbtn" class="btn" data-a="read">'+SPK+' Read to me</button>'+
+    '<div class="row"><button class="btn" data-a="pprev"'+(SP===0?' disabled':'')+'>Back</button><button class="btn primary" data-a="pnext">'+(SP===s.pages.length-1?'Finish':'Next page')+'</button></div>';
+}
+function readPage(){
+  var spans=$$('#story-body .w');var btn=$('#readbtn');
+  if(reading){stopSpeech();reading=false;spans.forEach(function(x){x.classList.remove('on')});btn.innerHTML=SPK+' Read to me';return}
+  reading=true;btn.textContent='Stop';
+  var my=++readToken;
+  (function step(i){
+    if(my!==readToken||i>=spans.length){spans.forEach(function(x){x.classList.remove('on')});if(my===readToken){reading=false;btn.innerHTML=SPK+' Read to me'}return}
+    spans.forEach(function(x){x.classList.remove('on')});spans[i].classList.add('on');
+    var myT;
+    say(spans[i].dataset.text).then(function(ok){if(my!==readToken)return;setTimeout(function(){step(i+1)},120)});
+  })(0);
+}
+
+/* ---------- click handling ---------- */
+var H={
+  go:function(b){show(b.dataset.v)},
+  back:function(){show(current==='story'?'stories':'home')},
+  speed:function(b){slow=b.dataset.v==='1';store.set('wg_slow',slow);renderHome();say('This is how I sound.')},
+  hear:function(b){say(b.dataset.text)},
+  word:function(b){if(reading){stopSpeech();reading=false;var r=$('#readbtn');if(r)r.innerHTML=SPK+' Read to me';$$('#story-body .w').forEach(function(x){x.classList.remove('on')})}say(b.dataset.text)},
+  lmode:function(b){LM=b.dataset.mode;LQ=null;stopSpeech();renderLetters()},
+  lpick:function(b){LI=+b.dataset.i;renderLetters();say(letSpeech(LET[LI]))},
+  lhear:function(){say(letSpeech(LET[LI]))},
+  lqhear:function(){say('What letter does '+LQ.w+' start with?')},
+  lqans:function(b){
+    if(!LQ||LQ.done)return;
+    var pick=LQ.opts[+b.dataset.i];
+    if(pick===LQ.t){LQ.done=true;b.classList.add('good');$$('#letters-body .choice').forEach(function(x){x.disabled=true});$('#lqnext').hidden=false;say(LQ.w+' starts with '+LQ.t);addStar()}
+    else{b.classList.add('bad');b.disabled=true;say('Try again')}
+  },
+  lqnext:function(){newLQ()},
+  blevel:function(b){BL=+b.dataset.n;newBuild()},
+  btile:function(b){if(!b.disabled)placeTile(+b.dataset.id)},
+  bslot:function(b){if(!B||B.done||B.busy)return;var i=+b.dataset.i;if(B.slots[i]!==null){B.slots[i]=null;renderBuild()}},
+  bhear:function(){say(B.word)},
+  bnext:function(){newBuild()},
+  smode:function(b){SM=b.dataset.mode;SQ=null;stopSpeech();renderSight()},
+  sprev:function(){SI=(SI+SW.length-1)%SW.length;renderSight();say(SW[SI])},
+  snext:function(){SI=(SI+1)%SW.length;renderSight();say(SW[SI])},
+  sans:function(b){
+    if(!SQ||SQ.done)return;
+    var pick=SQ.opts[+b.dataset.i];
+    if(pick===SQ.t){SQ.done=true;b.classList.add('good');$$('#sight-body .choice').forEach(function(x){x.disabled=true});$('#snext2').hidden=false;say(SQ.t);addStar()}
+    else{b.classList.add('bad');b.disabled=true;say('Try again')}
+  },
+  snewq:function(){newSQ()},
+  open:function(b){SX=+b.dataset.i;SP=0;SA=null;show('story')},
+  read:function(){readPage()},
+  pprev:function(){if(SP>0){SP--;stopSpeech();renderStory()}},
+  pnext:function(){stopSpeech();SP++;renderStory();if(SP>=STORIES[SX].pages.length)say(STORIES[SX].q)},
+  qans:function(b){
+    if(!SA)return;var x=SA[+b.dataset.i];
+    if(x.ok){
+      $$('#story-body .choice').forEach(function(c){c.disabled=true});b.classList.add('good');
+      var id=STORIES[SX].id;if(done.indexOf(id)<0){done.push(id);store.set('wg_done',done)}
+      $('#qend').hidden=false;say(x.o);addStar();
+    }else{b.classList.add('bad');b.disabled=true;say('Try again')}
+  },
+  again:function(){SP=0;SA=null;renderStory()}
+};
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');
+  if(!b||!H[b.dataset.a])return;
+  H[b.dataset.a](b);
+});
+
+renderStars();
+show('home');
+})();
+</script>
+
+</body>
+</html>
